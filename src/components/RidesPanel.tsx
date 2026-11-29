@@ -23,6 +23,11 @@ import {
   type StravaStatus,
 } from "../app/stravaClient";
 
+// The Strava bridge lives in the local Vite dev server (server/stravaPlugin.ts),
+// so the hosted static build has nothing to talk to. Hide sync there; ride-file
+// import works everywhere because it runs in the browser.
+const stravaSyncEnabled = import.meta.env.DEV;
+
 const formatDuration = (hours: number) => {
   const minutes = Math.round(hours * 60);
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
@@ -56,7 +61,7 @@ export function RidesPanel({
     }
   }, []);
   useEffect(() => {
-    void refreshStatus();
+    if (stravaSyncEnabled) void refreshStatus();
   }, [refreshStatus]);
 
   const usage = currentUsage(data);
@@ -211,6 +216,7 @@ export function RidesPanel({
         </p>
       </div>
 
+      {stravaSyncEnabled ? (
       <details className="replacement rides-strava" open={connected !== null || notice !== null}>
         <summary>
           Strava sync (optional) <span>＋</span>
@@ -266,6 +272,7 @@ export function RidesPanel({
         </div>
       ) : null}
       </details>
+      ) : null}
 
       {message ? <p className="rides-message" role="status">{message}</p> : null}
       {error ? <p className="rides-error" role="alert">{error}</p> : null}
