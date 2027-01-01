@@ -8,7 +8,17 @@ import type {BikeData,CategoryId,MaintenanceStatus} from "../domain/models";
 import {statusLabels} from "../domain/maintenance";
 import {SceneBoundary} from "./SceneBoundary";
 import {categorySymbols} from "./categorySymbols";
-const BikeScene=lazy(()=>import("../scene/BikeScene"));
+import {loadPrebuilt} from "../scene/prebuiltStore";
+// Production builds ship the frame's slowest shapes prebuilt. Start fetching
+// them with the page; the 3D code loads after, because the model reads them
+// as soon as it loads. Development always builds the shapes live.
+const prebuilt=import.meta.env.PROD?loadPrebuilt(`${import.meta.env.BASE_URL}prebuilt/frame.bin`):Promise.resolve(null);
+const BikeScene=lazy(async()=>{
+  await prebuilt;
+  const scene=await import("../scene/BikeScene");
+  await scene.preparePrebuiltGeometry();
+  return scene;
+});
 
 export function BikeViewport({colorway,onColorwayChange,data,category,selectedSlotId,frameInspection,
   setFrameInspection,statuses,demo,controlsVisible,detailsControl,controlsToggle,onBrowse,selectCategory,selectComponent}:{
@@ -27,6 +37,9 @@ export function BikeViewport({colorway,onColorwayChange,data,category,selectedSl
   const [showStatus,setShowStatus]=useState(false);
   const [resetVersion,setResetVersion]=useState(0);
   const [activeTool,setActiveTool]=useState<"travel"|"options"|null>(null);
+  // The 3D code arrives first, then the bike is built and drawn. Keep the
+  // loading message up through both, until the first frame with the bike.
+  const [sceneReady,setSceneReady]=useState(false);
   const navigation=useRef<HTMLElement>(null),dock=useRef<HTMLElement>(null);
   useEffect(()=>{
     const panel=dock.current,workspace=panel?.closest<HTMLElement>(".immersive-workbench");
@@ -77,12 +90,15 @@ export function BikeViewport({colorway,onColorwayChange,data,category,selectedSl
   }
   return <section className="viewer" aria-label="Interactive bike workbench">
     <div className="canvas-area">
-      <SceneBoundary><Suspense fallback={<div className="canvas-fallback">Preparing your workbench…</div>}>
-        <BikeScene colorway={colorway}suspensionTravel={suspensionTravel} cassetteAngle={travelMotion.cassetteAngle}
+      <SceneBoundary onError={()=>setSceneReady(true)}><Suspense fallback={null}>
+        <BikeScene onReady={()=>setSceneReady(true)} colorway={colorway}suspensionTravel={suspensionTravel} cassetteAngle={travelMotion.cassetteAngle}
           slots={data.slots} category={category} selectedSlotId={selectedSlotId} isolate={isolate} showStatus={showStatus}
           statuses={statuses} onSelect={chooseComponent} resetVersion={resetVersion} frontView={frontView}
           brakeView={brakeView} frameInspection={frameInspection} inspectionAngle={inspectionAngle}/>
       </Suspense></SceneBoundary>
+      <div className={`canvas-loading${sceneReady?" is-ready":""}`} role="status" aria-hidden={sceneReady}>
+        {!sceneReady&&<><span className="canvas-loading-spinner" aria-hidden="true"/>Preparing your workbench…</>}
+      </div>
       <div className="canvas-label" hidden={!controlsVisible}>{demo?"Demo calculation active · fictional interval"
         :suspensionTravel>0?"Medium / Low geometry · estimated suspension motion":"Medium / Low geometry · frame surfaces estimated"}</div>
       <div className="canvas-instructions" hidden={!controlsVisible}><span>↔ Drag to orbit</span><span>⇧ Drag to pan</span><span>⊕ Scroll to zoom</span></div>

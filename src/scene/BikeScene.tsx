@@ -16,6 +16,7 @@ import {movePoint,suspensionPose,type SuspensionPose} from "./suspensionMotion";
 import { ColorwayContext } from "./sceneAppearance";
 import { floorOpacity } from "./floorVisibility";
 import { colorways,type ColorwayId } from "../app/colorways";
+export { preparePrebuiltGeometry } from "./prebuiltGeometry";
 
 const { rear, front } = geometryAnchors();
 
@@ -27,6 +28,8 @@ export const statusColors: Record<MaintenanceStatus, string> = {
   overdue: "#d85a4e",
 };
 interface Props {
+  /** Called once the bike has been drawn, or once 3D is known to be unavailable. */
+  onReady?: () => void;
   colorway: ColorwayId;
   suspensionTravel: number;
   cassetteAngle: number;
@@ -165,6 +168,25 @@ function Controls({ resetVersion, frontView, brakeView, frameInspection, inspect
     />
   );
 }
+// useFrame runs just before a frame is drawn. Waiting one more animation frame
+// means the first frame with the bike, lighting and floor is on screen.
+function ReadySignal({ onReady }: { onReady?: () => void }) {
+  const signalled = useRef(false);
+  useFrame(() => {
+    if (signalled.current) return;
+    signalled.current = true;
+    requestAnimationFrame(() => onReady?.());
+  });
+  return null;
+}
+function WebGLUnavailable({ onReady }: { onReady?: () => void }) {
+  useEffect(() => { onReady?.(); }, [onReady]);
+  return (
+    <div className="canvas-fallback">
+      3D needs WebGL. Use the component buttons to explore your bike.
+    </div>
+  );
+}
 export default function BikeScene(props: Props) {
   const { category, selectedSlotId, isolate, showStatus, statuses, onSelect } =
     props;
@@ -174,11 +196,7 @@ export default function BikeScene(props: Props) {
     <Canvas
       dpr={[1, 1.6]}
       camera={{ position: [1.7, 1.75, 4.8], fov: 30 }}
-      fallback={
-        <div className="canvas-fallback">
-          3D needs WebGL. Use the component buttons to explore your bike.
-        </div>
-      }
+      fallback={<WebGLUnavailable onReady={props.onReady} />}
     >
       <StudioLighting />
       <ambientLight intensity={0.3} />
@@ -216,6 +234,7 @@ export default function BikeScene(props: Props) {
         })}
       </group></ColorwayContext.Provider>
       <StudioFloor pose={travel} glow={colorway.glow} />
+      <ReadySignal onReady={props.onReady} />
       <Controls resetVersion={props.resetVersion} frontView={props.frontView} brakeView={props.brakeView} frameInspection={props.frameInspection} inspectionAngle={props.inspectionAngle} />
     </Canvas>
   );

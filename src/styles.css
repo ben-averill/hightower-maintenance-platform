@@ -102,6 +102,25 @@ h4 { font-size: 15px; line-height: 1.35; font-weight: 600; margin: 8px 0; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   height: 100%; padding: 30px; font-size: 14px; color: var(--content-secondary); text-align: center;
 }
+/* Stays over the empty canvas until the bike's first frame is drawn, then
+   fades out. The spinner only animates transform, which browsers run off the
+   main thread, so it keeps turning while the bike's geometry is being built. */
+.canvas-loading {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  font-size: 14px; color: var(--content-on-canvas-secondary); text-align: center;
+  transition: opacity .35s ease;
+}
+.canvas-loading.is-ready { opacity: 0; }
+.canvas-loading-spinner {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--border-subtle); border-top-color: var(--content-accent);
+  animation: canvas-loading-spin .9s linear infinite;
+}
+@keyframes canvas-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .canvas-loading-spinner { animation-duration: 2.4s; }
+}
 .canvas-label, .canvas-instructions {
   position: absolute; bottom: 12px; z-index: 1; font-size: 12px; color: var(--content-on-canvas-secondary); pointer-events: none;
 }

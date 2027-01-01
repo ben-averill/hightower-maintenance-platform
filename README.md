@@ -11,7 +11,9 @@ npm install
 npm run dev
 ```
 
-Open the localhost URL printed by Vite. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
+Open the localhost URL printed by Vite. The dev server builds every 3D shape live in the browser, so edits to the scene show up right away.
+
+`npm run build` also prebuilds the frame's slowest shapes (the drilled front-triangle body and the rock guards) into `dist/prebuilt/frame.bin`, about 0.75 MB. The deployed page loads that file instead of building those shapes, which takes most of the first-load time. If the file is missing, or a shape's inputs have changed since it was built, the page builds the shape live as before. Run `npm run prebuild:frame` to regenerate the file after `vite build` on its own. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
 
 ```sh
 npm run typecheck
