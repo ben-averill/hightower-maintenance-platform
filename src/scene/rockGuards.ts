@@ -1,11 +1,14 @@
 import { FrontSide,Ray,Vector3 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { profileGeometry } from "./profileGeometry";
+import { prebuiltKey, prebuiltParts } from "./prebuiltStore";
 import { undersidePath } from "./undersideSurface";
 import { tube,type Point,type Primitive } from "./primitives";
 
 type Profile=Extract<Primitive,{kind:"profile"}>;
 let previousKey="",previousParts:Primitive[]=[];
+// Guards built live in this session, for the site build to store ahead of time.
+export const builtRockGuards:{input:Profile;parts:Primitive[]}[]=[];
 
 // The guards sit on the down tube's underside, away from every drilled bore,
 // pocket and tunnel. Sampling the skin before those cuts gives the same guard
@@ -23,6 +26,8 @@ export function uncutSurface(body:Profile):Profile {
 export function rockGuards(body:Profile):Primitive[] {
   const key=JSON.stringify(body);
   if(key===previousKey) return previousParts;
+  const prebuilt=prebuiltParts<Primitive[]>(prebuiltKey(body));
+  if(prebuilt){previousKey=key;previousParts=prebuilt;return prebuilt;}
   const geometry=profileGeometry(uncutSurface(body)),bvh=new MeshBVH(geometry);
   const upper=new Vector3(...body.contour[8]!,0),lower=new Vector3(...body.contour[9]!,0);
   const direction=upper.clone().sub(lower).normalize(),length=upper.distanceTo(lower);
@@ -83,5 +88,5 @@ export function rockGuards(body:Profile):Primitive[] {
   }
   guard([at(.15),...body.contour.slice(9,14).map(([x,y]):Point=>[x,y,0])],
     t=>52+2*Math.sin(Math.PI*t),"#1a2224");
-  geometry.dispose();previousKey=key;previousParts=parts;return parts;
+  geometry.dispose();previousKey=key;previousParts=parts;builtRockGuards.push({input:body,parts});return parts;
 }

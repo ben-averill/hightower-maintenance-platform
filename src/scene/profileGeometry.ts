@@ -4,6 +4,8 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Primitive } from "./primitives";
 import { undersideField } from "./undersideSurface";
 import { headTubeOutlineRadius } from "./headTube";
+import { prebuiltKey } from "./prebuiltStore";
+import { prebuiltGeometry } from "./prebuiltGeometry";
 
 type XY = [number, number];
 type Profile = Extract<Primitive, { kind: "profile" }>;
@@ -152,6 +154,10 @@ export function profileGeometry(profile: Profile): BufferGeometry {
   if(cacheKey) {
     const cached=frameGeometryCache.get(cacheKey);
     if(cached) return cached.clone();
+    // The frame bodies are the slowest shapes to build, so the site build
+    // prepares them ahead of time (scripts/prebuildFrame.mjs).
+    const prebuilt=prebuiltGeometry(prebuiltKey(geometryProfile));
+    if(prebuilt) return prebuilt;
   }
   const winding=(points:XY[],clockwise:boolean):XY[]=>{
     const area=points.reduce((sum,a,i)=>{const b=points[(i+1)%points.length]!;return sum+a[0]*b[1]-b[0]*a[1];},0);

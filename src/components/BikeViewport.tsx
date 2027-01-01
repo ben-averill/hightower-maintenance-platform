@@ -8,7 +8,17 @@ import type {BikeData,CategoryId,MaintenanceStatus} from "../domain/models";
 import {statusLabels} from "../domain/maintenance";
 import {SceneBoundary} from "./SceneBoundary";
 import {categorySymbols} from "./categorySymbols";
-const BikeScene=lazy(()=>import("../scene/BikeScene"));
+import {loadPrebuilt} from "../scene/prebuiltStore";
+// Production builds ship the frame's slowest shapes prebuilt. Start fetching
+// them with the page; the 3D code loads after, because the model reads them
+// as soon as it loads. Development always builds the shapes live.
+const prebuilt=import.meta.env.PROD?loadPrebuilt(`${import.meta.env.BASE_URL}prebuilt/frame.bin`):Promise.resolve(null);
+const BikeScene=lazy(async()=>{
+  await prebuilt;
+  const scene=await import("../scene/BikeScene");
+  await scene.preparePrebuiltGeometry();
+  return scene;
+});
 
 export function BikeViewport({colorway,onColorwayChange,data,category,selectedSlotId,frameInspection,
   setFrameInspection,statuses,demo,controlsVisible,detailsControl,controlsToggle,onBrowse,selectCategory,selectComponent}:{

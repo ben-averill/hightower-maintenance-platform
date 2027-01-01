@@ -16,6 +16,7 @@ import {movePoint,suspensionPose,type SuspensionPose} from "./suspensionMotion";
 import { ColorwayContext } from "./sceneAppearance";
 import { floorOpacity } from "./floorVisibility";
 import { colorways,type ColorwayId } from "../app/colorways";
+export { preparePrebuiltGeometry } from "./prebuiltGeometry";
 
 const { rear, front } = geometryAnchors();
 
