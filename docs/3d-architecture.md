@@ -520,6 +520,14 @@ Changes, all in `frameProfileFit.ts` (`refineMediumFrontTriangle`) and `frameCoo
 - Seat tube front and rear faces about 9 to 12 mm further forward; shorter round collar blend (115 → 75 mm) for the shorter stub.
 - Head-tube underside gusset raised to the lower rim; it hung up to 12 mm below the photo.
 - Downtube inner face 5 mm into the main window. The rear brake hose port keeps its place.
-- Smoothing: finer mesh along the top tube's upper rolled edge removes a sawtooth highlight (frame body 113k → 139k vertices, prebuilt file 755 → 821 kB); a rounder main-window tip removes a normal spike at the head junction.
+- Smoothing: finer mesh along the top tube's upper rolled edge removes a sawtooth highlight (frame body 113k → 139k vertices, prebuilt file 755 → 821 kB).
 
 After the refit the side silhouette is within about 2 to 5 mm of the resized photo, except 4 to 9 mm under the head junction. The photo's resolution (about 0.8 mm per pixel) and the Large-to-Medium resizing are the main uncertainties. A front-triangle contact check across 0 to 100% travel finds the same contacts as before (shock mounts in their bosses, and the lower link at deep travel).
+
+### Second pass (owner review)
+
+- Shock channel: the cradle tunnel is cut with a rounded box (`tunnel.floor`, `roof`, `cornerRadius` in `primitives.ts`) instead of an elliptical cylinder, so it reads as a flat-floored channel with straight side legs (half-width 27 → 29 mm, floor 40 mm below the shock axis, front inset 24 → 10 mm). Pocket corner round 12 → 4 mm.
+- Head junction: the main window's tip and the upper downtube inner face are back to the original trace; the window tip is no longer rounded.
+- Bolt holes: the upper pivot, shock front, lower pivot and BB are cut straight through the skin as bores (one merged CSG pass), with no raised rings. The upper-pivot sleeves are gone, the lower-pivot boss sits inside the frame (`innerBoss`, z 27 to 34 mm), the shock-front sleeves stop 4 mm short of the skin, and the BB sleeve sits 1 mm inside it.
+- Finer mesh at the flat-face corners (`nearFlatCorner` in `profileGeometry.ts`) removes the scalloped highlight along the downtube and rock-guard edges. Frame body 130.7k vertices, prebuilt file 826 kB.
+- Travel check: no lower-link contacts at any travel; shock eyelet contacts with the mount bosses as on main.

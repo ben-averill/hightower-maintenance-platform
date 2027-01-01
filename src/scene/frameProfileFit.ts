@@ -5,14 +5,16 @@ import {headForward,headPoint,headSection} from './headTube';
 type Profile=Extract<Primitive,{kind:'profile'}>;
 type XY=[number,number];
 const xy=(x:number,y:number):XY=>profileTrace(x,y).slice(0,2) as XY;
-// The inner (window-side) face of the downtube sits 5 mm further into the
-// main window than the first trace: the Large product photo, resized to the
-// Medium, shows a deeper tube through the middle of its run.
+// The inner (window-side) face of the downtube sits up to 5 mm further into
+// the main window than the first trace, toward its lower end: the Large
+// product photo, resized to the Medium, shows a deeper tube there.
 const innerShift=(p:Point):Point=>{
   const a=profileTrace(1333,223),b=profileTrace(1047,789),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
   return [p[0]+(b[1]-a[1])/length*5,p[1]-(b[0]-a[0])/length*5,0];
 };
-export const referenceInnerUpper=innerShift(profileTrace(1333,223));
+// The upper end stays where it was traced, keeping the original joint
+// behind the head tube; only the lower part of the face moves.
+export const referenceInnerUpper=profileTrace(1333,223);
 export const referenceInnerLower=innerShift(profileTrace(1047,789));
 export const referenceOuterUpper=profileTrace(1391,309);
 export const referenceOuterLower=profileTrace(1110,834);
@@ -92,8 +94,10 @@ function refineMediumFrontTriangle(body:Profile):void {
   // Front of the seat tube and underside of the top tube (the main window's
   // rear corner): both about 11 mm further into the window.
   body.holes[0]![0]=[-128,659.6];
-  body.holes[0]![1]=[186,858.1];
-  body.holes[0]![2]=[234,869];
+  // The window's front tip, where the top tube and downtube meet behind the
+  // head tube, keeps its first-traced shape.
+  body.holes[0]![1]=xy(1274,199);
+  body.holes[0]![2]=xy(1337,194);
   body.holes[0]![10]=[-120,546];
   body.holes[0]![11]=[-141.5,616];
   body.holes[0]![12]=[-145,630];
@@ -127,6 +131,9 @@ function refineMediumFrontTriangle(body:Profile):void {
     innerRear:[...body.holes[0]![0]!,0],innerFront:[...body.holes[0]![1]!,0]};
   // Sculpting spines follow the moved seat tube and the lowered top tube.
   body.spines![0]![0]=[seat[0],seat[1],18];
-  body.spines![0]![1]=[-158,573.6,22];
+  // A steadier taper from the round collar into the flat lower cheeks
+  // removes the step where the 35 mm cheek faces began.
+  body.spines![0]![1]=[-158,573.6,24];
+  body.spines![0]![2]=[body.spines![0]![2]![0],body.spines![0]![2]![1],33];
   body.spines![1]=[[topA[0],topA[1],18],[-12.1,752.6,19],[185.1,877,25],body.spines![1]!.at(-1)!];
 }
