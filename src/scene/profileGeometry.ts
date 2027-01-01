@@ -254,8 +254,13 @@ export function profileGeometry(profile: Profile): BufferGeometry {
   };
   // Refine the small badge footprint so its thin curved patch sits against the actual skin.
   // Extra samples at the flared openings keep the round rim from faceting.
+  // The top tube's 4 mm rolled corners need samples finer than the corner
+  // itself, or the flat faces turn the corner in a visible sawtooth.
+  const upperCorner=(top?.cornerRadius??4)*1.5;
+  // Only the outer (upper) edge reads as a long highlight; the window edge below stays coarser.
+  const onTopTube=(x:number,y:number)=>{const p=topCoordinates(x,y);const margin=profile.depth*.05;return top!==undefined&&p.t>.02&&p.t<1&&p.depth>-margin&&p.depth<upperCorner+margin;};
   let geometry = profile.spines?.length ? refineCaps(extrusion, maxEdge, head ? (x,y) =>
-    nearHeadBadge(x,y)?profile.depth*.065:nearHeadRim(x,y)?profile.depth*.1:nearUpper(x,y)?profile.depth*.21:lowerBlend(x,y)>.05?profile.depth*.2:
+    nearHeadBadge(x,y)?profile.depth*.065:onTopTube(x,y)&&distanceToEdge(x,y)<upperCorner?profile.depth*.07:nearHeadRim(x,y)?profile.depth*.1:nearUpper(x,y)?profile.depth*.21:lowerBlend(x,y)>.05?profile.depth*.2:
       Math.hypot(x-head.top[0],y-head.top[1]) < headLength*2.3 || nearBelly(x,y)
         ? profile.depth*.26 : profile.angularSpines?.length ? profile.depth*.45 : maxEdge : profile.skinResolution?()=>profile.skinResolution!:undefined) : extrusion;
   if(head) {

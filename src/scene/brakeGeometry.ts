@@ -38,7 +38,9 @@ const innerLower=referenceInnerLower,innerUpper=referenceInnerUpper;
 const innerLength=Math.hypot(innerUpper[0]-innerLower[0],innerUpper[1]-innerLower[1]);
 const innerNormal:Point=[-(innerUpper[1]-innerLower[1])/innerLength,(innerUpper[0]-innerLower[0])/innerLength,0];
 export const rearFrameHoseNormal:Point=[0,0,-1];
-export const rearFrameHoseSurface:Point=add(lerp(innerLower,innerUpper,.15),-innerNormal[0]*4,-innerNormal[1]*4,-33.5);
+// The inner face moved 5 mm toward the main window (front-triangle refit);
+// the port keeps its original place on the cheek, now 9 mm from that face.
+export const rearFrameHoseSurface:Point=add(lerp(innerLower,innerUpper,.15),-innerNormal[0]*9,-innerNormal[1]*9,-34.6);
 export const rearFrameHoseDirection:Point=[-.75,-.12,-Math.sqrt(1-.75**2-.12**2)];
 export const rearFrameHosePort:Point=frameCableOutlet(rearFrameHoseSurface,rearFrameHoseDirection);
 export function rearFrameHoseFitting():Primitive {

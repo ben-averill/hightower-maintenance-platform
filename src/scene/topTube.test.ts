@@ -39,7 +39,8 @@ describe("moulded top tube and round seat neck",()=>{
     const body=sculptedFrame()[0]!;if(body.kind!=="profile") throw new Error("Expected frame");
     const section=body.seatSection!,geometry=profileGeometry(body),bvh=new MeshBVH(geometry);
     const axis=new Vector3(...section.axis),across=new Vector3(-axis.y,axis.x,0);
-    for(const h of [18,35]) for(const angle of [-65,-30,0,30,65]) {
+    // The Medium collar meets the top tube about 30 mm below its rim.
+    for(const h of [12,22]) for(const angle of [-65,-30,0,30,65]) {
       const theta=angle*Math.PI/180,normal=across.clone().multiplyScalar(Math.sin(theta));normal.z=Math.cos(theta);
       const center=new Vector3(...section.top).addScaledVector(axis,h);
       const hit=bvh.raycastFirst(new Ray(center.clone().addScaledVector(normal,60),normal.clone().negate()),FrontSide);
