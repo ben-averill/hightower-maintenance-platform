@@ -508,3 +508,26 @@ Validation: production build and 26 affected tests across seven suites, run with
 OrbitControls now allows rotation almost directly underneath the bike. `StudioFloor` updates the grid and shadow receiver together after each controls update, using the camera's view elevation rather than its world height. Both fade smoothly between 8 and 1 degrees above horizontal, disappear for level and underside views, and return when the camera rises. Transparent floor materials do not write depth, and the invisible floor group is skipped entirely. Zoom, pan, inspection presets, themes and Reset view keep their existing behavior.
 
 Production build and two camera-angle tests pass. Checks cover ordinary overhead views, the complete underside range, continuous fading, and independence from zoom distance and panned target height. Browser visual inspection was unavailable because the desktop browser helper failed to start; the live preview continues serving on port 5174.
+
+## Front triangle refit (Medium) — 2027-01-01
+
+Compared the front triangle with Santa Cruz's MY25 Hightower CC frame product photo (drive side, Gloss Day Green). The photo is a Large: its 129 mm head tube, the collar's 417 mm from the BB (about 430 mm to the clamp top) and its stack-to-rear-center ratio match the Large chart. It was resized to the Medium chart (head tube 20 mm back and 9 mm down, seat tube 25 mm shorter; BB, pivots and the standover point held) and overlaid on the model's side silhouette.
+
+Changes, all in `frameProfileFit.ts` (`refineMediumFrontTriangle`) and `frameCoordinates.ts`:
+
+- Seat collar moved to 392.9 mm from the BB (401 mm to the clamp top; Medium listed 405 mm). It was 420 mm, the Large's length, and sat about 21 mm too far back. The seat angle at a 680 mm saddle height is now 77.7° (listed 77.6° Lo; was 76.7°). The saddle keeps its height and moves about 13 mm forward, with about 26 mm more dropper post showing.
+- Top tube about 11 mm lower along its length, with a straight roof into the head tube's top face instead of a raised shoulder.
+- Seat tube front and rear faces about 9 to 12 mm further forward; shorter round collar blend (115 → 75 mm) for the shorter stub.
+- Head-tube underside gusset raised to the lower rim; it hung up to 12 mm below the photo.
+- Downtube inner face 5 mm into the main window. The rear brake hose port keeps its place.
+- Smoothing: finer mesh along the top tube's upper rolled edge removes a sawtooth highlight (frame body 113k → 139k vertices, prebuilt file 755 → 821 kB).
+
+After the refit the side silhouette is within about 2 to 5 mm of the resized photo, except 4 to 9 mm under the head junction. The photo's resolution (about 0.8 mm per pixel) and the Large-to-Medium resizing are the main uncertainties. A front-triangle contact check across 0 to 100% travel finds the same contacts as before (shock mounts in their bosses, and the lower link at deep travel).
+
+### Second pass (owner review)
+
+- Shock channel: the cradle tunnel is cut with a rounded box (`tunnel.floor`, `roof`, `cornerRadius` in `primitives.ts`) instead of an elliptical cylinder, so it reads as a flat-floored channel with straight side legs (half-width 27 → 29 mm, floor 40 mm below the shock axis, front inset 24 → 10 mm). Pocket corner round 12 → 4 mm.
+- Head junction: the main window's tip and the upper downtube inner face are back to the original trace; the window tip is no longer rounded.
+- Bolt holes: the upper pivot, shock front, lower pivot and BB are cut straight through the skin as bores (one merged CSG pass), with no raised rings. The upper-pivot sleeves are gone, the lower-pivot boss sits inside the frame (`innerBoss`, z 27 to 34 mm), the shock-front sleeves stop 4 mm short of the skin, and the BB sleeve sits 1 mm inside it.
+- Finer mesh at the flat-face corners (`nearFlatCorner` in `profileGeometry.ts`) removes the scalloped highlight along the downtube and rock-guard edges. Frame body 130.7k vertices, prebuilt file 826 kB.
+- Travel check: no lower-link contacts at any travel; shock eyelet contacts with the mount bosses as on main.

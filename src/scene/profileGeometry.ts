@@ -1,6 +1,7 @@
 import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Path, Shape, Vector3 } from "three";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Primitive } from "./primitives";
 import { undersideField } from "./undersideSurface";
 import { headTubeOutlineRadius } from "./headTube";
@@ -254,8 +255,16 @@ export function profileGeometry(profile: Profile): BufferGeometry {
   };
   // Refine the small badge footprint so its thin curved patch sits against the actual skin.
   // Extra samples at the flared openings keep the round rim from faceting.
+  // The top tube's 4 mm rolled corners need samples finer than the corner
+  // itself, or the flat faces turn the corner in a visible sawtooth.
+  const upperCorner=(top?.cornerRadius??4)*1.5;
+  // Only the outer (upper) edge reads as a long highlight; the window edge below stays coarser.
+  const onTopTube=(x:number,y:number)=>{const p=topCoordinates(x,y);const margin=profile.depth*.05;return top!==undefined&&p.t>.02&&p.t<1&&p.depth>-margin&&p.depth<upperCorner+margin;};
+  // The flat moulded cheeks and the shock cradle turn their faces through
+  // 4 to 5 mm corners too, so they need the same fine band along their edges.
+  const nearFlatCorner=(x:number,y:number)=>lowerBlend(x,y)>.05||(profile.flatSections??[]).some(section=>flatBlend(section,x,y)>.05);
   let geometry = profile.spines?.length ? refineCaps(extrusion, maxEdge, head ? (x,y) =>
-    nearHeadBadge(x,y)?profile.depth*.065:nearHeadRim(x,y)?profile.depth*.1:nearUpper(x,y)?profile.depth*.21:lowerBlend(x,y)>.05?profile.depth*.2:
+    nearHeadBadge(x,y)?profile.depth*.065:onTopTube(x,y)&&distanceToEdge(x,y)<upperCorner?profile.depth*.07:nearFlatCorner(x,y)&&distanceToEdge(x,y)<upperCorner?profile.depth*.095:nearHeadRim(x,y)?profile.depth*.1:nearUpper(x,y)?profile.depth*.21:lowerBlend(x,y)>.05?profile.depth*.2:
       Math.hypot(x-head.top[0],y-head.top[1]) < headLength*2.3 || nearBelly(x,y)
         ? profile.depth*.26 : profile.angularSpines?.length ? profile.depth*.45 : maxEdge : profile.skinResolution?()=>profile.skinResolution!:undefined) : extrusion;
   if(head) {
@@ -520,10 +529,20 @@ export function profileGeometry(profile: Profile): BufferGeometry {
     const tunnel=cradle.tunnel;
     const rear=new Vector3(...cradle.from).addScaledVector(cradleAxis,-tunnel.rearExtension);
     const front=new Vector3(...cradle.to).addScaledVector(cradleAxis,-tunnel.frontInset);
-    const cutter=new CylinderGeometry(1,1,1,64,1);
-    cutter.scale(tunnel.halfWidth,rear.distanceTo(front),tunnel.halfHeight);
-    cutter.applyMatrix4(new Matrix4().makeBasis(new Vector3(0,0,1),cradleAxis,new Vector3(-cradleAxis.y,cradleAxis.x,0))
-      .setPosition(rear.clone().lerp(front,.5)));
+    const across=new Vector3(-cradleAxis.y,cradleAxis.x,0);
+    let cutter:BufferGeometry;
+    if(tunnel.floor!==undefined) {
+      // A straight, flat-floored channel between two thin flat cheeks.
+      const roof=tunnel.roof??tunnel.halfHeight,radius=tunnel.cornerRadius??profile.depth*.1;
+      cutter=new RoundedBoxGeometry(tunnel.halfWidth*2,rear.distanceTo(front),roof+tunnel.floor,3,radius);
+      cutter.applyMatrix4(new Matrix4().makeBasis(new Vector3(0,0,1),cradleAxis,across)
+        .setPosition(rear.clone().lerp(front,.5).addScaledVector(across,(roof-tunnel.floor)/2)));
+    } else {
+      cutter=new CylinderGeometry(1,1,1,64,1);
+      cutter.scale(tunnel.halfWidth,rear.distanceTo(front),tunnel.halfHeight);
+      cutter.applyMatrix4(new Matrix4().makeBasis(new Vector3(0,0,1),cradleAxis,across)
+        .setPosition(rear.clone().lerp(front,.5)));
+    }
     const source=new Brush(smooth),tool=new Brush(cutter);
     source.updateMatrixWorld();tool.updateMatrixWorld();
     const evaluator=new Evaluator();evaluator.attributes=["position","normal"];evaluator.useGroups=false;
@@ -541,9 +560,14 @@ export function profileGeometry(profile: Profile): BufferGeometry {
     smooth.dispose();cutter.dispose();
     smooth=mergeVertices(result.geometry,0.000001);result.geometry.dispose();
   }
-  for(const bore of profile.bores??[]) {
-    const cutter=new CylinderGeometry(bore.radius,bore.radius,profile.depth*6,32,1);
-    cutter.rotateX(Math.PI/2);cutter.translate(...bore.at);
+  // All bores in one subtraction: separate, non-overlapping cylinders, so a
+  // single pass drills them all for the cost of one.
+  if(profile.bores?.length) {
+    const cylinders=profile.bores.map(bore=>{
+      const cylinder=new CylinderGeometry(bore.radius,bore.radius,profile.depth*6,32,1);
+      cylinder.rotateX(Math.PI/2);cylinder.translate(...bore.at);return cylinder;
+    });
+    const cutter=mergeGeometries(cylinders)!;cylinders.forEach(cylinder=>cylinder.dispose());
     const source=new Brush(smooth),tool=new Brush(cutter);
     source.updateMatrixWorld();tool.updateMatrixWorld();
     const evaluator=new Evaluator();evaluator.attributes=["position","normal"];evaluator.useGroups=false;

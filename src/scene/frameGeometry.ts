@@ -5,7 +5,7 @@ import { tube, type FrameAssembly, type Point, type Primitive } from "./primitiv
 import { headPoint, headSection, headTubeDetails } from "./headTube";
 import { topTubeMarkings } from "./frameMarkings";
 import { downTubeDetails, downTubeLettering } from "./downTube";
-import { upperLinkParts, upperLinkBridgeParts, linkBearing } from "./rearLink";
+import { upperLinkParts, upperLinkBridgeParts } from "./rearLink";
 import { lowerLinkParts } from "./lowerLink";
 import { rearCarbonParts, chainstayGuardParts } from "./rearTriangle";
 import { frameAnchors, frameTrace, seatAxis } from "./frameCoordinates";
@@ -17,13 +17,25 @@ const paint = framePaint, black = "#142021", alloy = "#858e91";
 type XY = [number, number];
 const xy = (p: Point): XY => [p[0], p[1]];
 const trace = (points: XY[]): XY[] => points.map(([x, y]) => xy(frameTrace(x, y)));
-function circle(at: Point, radius: number): XY[] {
-  return Array.from({ length: 32 }, (_, i) => [at[0] + Math.cos(i * Math.PI / 16) * radius, at[1] + Math.sin(i * Math.PI / 16) * radius]);
-}
 function profile(contour: XY[], holes: XY[][], depth: number, z: number, color = paint, bevel = 5, round = 16): Extract<Primitive, { kind: "profile" }> {
   return { kind: "profile", contour, holes, depth, z, color, bevel, round, roughness: color === paint ? 0.32 : 0.38, metalness: 0.12 };
 }
 const cross = (at: Point, width: number, radius: number, color = black) => tube(add(at, 0, 0, -width / 2), add(at, 0, 0, width / 2), radius, color);
+// Annular carbon boss between two faces (z measured outward on one side).
+function innerBoss(at:Point,side:number,inner:number,outer:number,radius:number,bore:number):Primitive {
+  const rings=[[radius,inner],[radius,outer],[bore,outer],[bore,inner]],segments=64;
+  const vertices:Point[]=[],indices:number[]=[];
+  for(const [r,z] of rings) for(let i=0;i<segments;i++) {
+    const angle=i*Math.PI*2/segments;
+    vertices.push([at[0]+r!*Math.cos(angle),at[1]+r!*Math.sin(angle),side*z!]);
+  }
+  for(let row=0;row<rings.length;row++) for(let i=0;i<segments;i++) {
+    const a=row*segments+i,b=row*segments+(i+1)%segments;
+    const c=((row+1)%rings.length)*segments+(i+1)%segments,d=((row+1)%rings.length)*segments+i;
+    if(side>0) indices.push(a,b,c,a,c,d);else indices.push(a,c,b,a,d,c);
+  }
+  return {kind:"surface-shell",vertices,indices,color:paint};
+}
 export function sculptedFrame(): Primitive[] {
   const { upperPivot, rearPivot, lowerPivot, lowerRearPivot, shockRear, shockFront } = frameAnchors;
   const body = profile(trace([
@@ -34,7 +46,7 @@ export function sculptedFrame(): Primitive[] {
     [756, 603], [1088, 400], [1117, 402], [1120, 427], [973, 751],
     [950, 785], [927, 788], [905, 779], [862, 739], [843, 726],
     [827, 731], [803, 753], [790, 780], [774, 796], [763, 783], [777, 722], [762, 653],
-  ]), trace([[818, 772], [830, 775], [867, 807], [856, 819], [804, 836], [800, 824]]), circle(bb, 20)], 40, 0, paint, 5, 18);
+  ]), trace([[818, 772], [830, 775], [867, 807], [856, 819], [804, 836], [800, 824]])], 40, 0, paint, 5, 18);
   // Register the round neck to the photo collar and shared dropper axis;
   // the circular skin blends into the traced top-tube junction below it.
   const seatUp=seatAxis,seatRight:Point=[seatUp[1],-seatUp[0],0];
@@ -70,16 +82,20 @@ export function sculptedFrame(): Primitive[] {
   // not rear-triangle struts. Restore their tall rounded silhouette and retain
   // the longitudinal shock passage between them (manufacturer diagrams 1–2).
   body.holes[1]=[[-120,480],[-43,420],[-139,386]];
-  body.holes.push(circle(lowerPivot,8.5));
   // Drill the shaped skin after lofting. Adding circular 2D holes against the
-  // top-tube boundary makes overlapping path loops and pathological caps.
-  body.bores=[{at:upperPivot,radius:8.5},{at:shockFront,radius:5.2}];
+  // top-tube boundary makes overlapping path loops and pathological caps, and
+  // a 2D hole rolls the skin down into a rounded ring around every opening.
+  // Drilled bores leave the faces flat and flush up to each opening.
+  body.bores=[{at:upperPivot,radius:8.5},{at:shockFront,radius:5.2},{at:lowerPivot,radius:8.5},{at:bb,radius:20}];
   // The two triangular cheeks continue behind the shock eyelet, with a
   // longitudinal opening to the lower rocker beneath their seat-tube roof.
   body.contour[16]=[-185,343];body.contour[17]=[-163,414];
   body.contour[18]=[-162,478];body.contour[19]=[-171,525];
+  // The shock sits in an open, flat-floored channel between two thin flat
+  // cheeks (about 6 mm walls), rather than in a rounded bore. It stops short
+  // of the front eyelet so its floor never breaks through the downtube's underside.
   body.cradle={from:shockRear,to:shockFront,radius:27,cornerRadius:5,
-    tunnel:{rearExtension:100,frontInset:24,halfWidth:27,halfHeight:42}};
+    tunnel:{rearExtension:100,frontInset:10,halfWidth:29,halfHeight:42,floor:40,roof:42,cornerRadius:3}};
   // The fixed lower-link bearing sits between the carbon cheeks. Continue
   // the shock tunnel down around the rocker while retaining the outer walls.
   body.pockets=[{contour:[
@@ -89,7 +105,7 @@ export function sculptedFrame(): Primitive[] {
     [lowerRearPivot[0]-28,lowerRearPivot[1]+28],
   // The squarer skin needs 3 mm more clearance on each inner face for the
   // flared rear arm. The bored carbon bosses still carry the fixed bearing.
-  ],depth:60,round:12}];
+  ],depth:60,round:4}];
   body.topSection={rear:[...body.contour[3]!,0],front:[...body.contour[4]!,0],
     innerRear:[...body.holes[0]![0]!,0],innerFront:[...body.holes[0]![1]!,0],rearWidth:18,frontWidth:25,cornerRadius:4};
   // Rounded rectangular sections already form rolled corners. An additional
@@ -112,22 +128,22 @@ export function sculptedFrame(): Primitive[] {
     upperLink.push(...upperLinkParts(upperPivot, rearPivot, side));
     lowerLink.push(...lowerLinkParts(lowerPivot,lowerRearPivot,shockRear,side));
     // Retain a bored carbon cheek around the internal bearing. The inner
-    // shoulder meets the rocker barrel; the socket bolt stays on the outside.
-    frontTriangle.push({...linkBearing(lowerPivot,side,32.5,20,8.5),
-      color:paint,metalness:.12,roughness:.32});
-    // Integral bored frame bosses, with a clear 40 mm space between supports.
-    // Solid green cylinders previously obscured the front eyelet and bolt.
+    // shoulder meets the rocker barrel; its outer face stays below the flat
+    // cheek, so the outside shows only the flush drilled opening.
+    frontTriangle.push({...innerBoss(lowerPivot,side,27,34,20,8.5),color:paint,metalness:.12,roughness:.32});
+    // Bored spacers inside the shock channel, with a clear 40 mm space for the
+    // front eyelet. They end inside the cheek walls instead of standing proud.
     frontTriangle.push({kind:"sleeve",from:add(shockFront,0,0,side*20),
-      to:add(shockFront,0,0,side*35),innerRadius:5.2,outerRadius:11,color:paint,roughness:.32});
-    frontTriangle.push({kind:"sleeve",from:add(upperPivot,0,0,side*17),
-      to:add(upperPivot,0,0,side*25),innerRadius:8.5,outerRadius:15,color:paint,roughness:.32});
+      to:add(shockFront,0,0,side*31),innerRadius:5.2,outerRadius:11,color:paint,roughness:.32});
   }
   upperLink.push(...upperLinkBridgeParts(upperPivot,rearPivot),cross(upperPivot,78,8),cross(rearPivot,86,8));
   lowerLink.push(cross(lowerRearPivot,130,8),cross(lowerPivot,82,8),cross(shockRear,46,4));
   for(const side of [-1,1]) lowerLink.push({kind:"sleeve",from:add(lowerRearPivot,0,0,side*33),
     to:add(lowerRearPivot,0,0,side*49),innerRadius:8.15,outerRadius:10,color:black,metalness:.7,roughness:.28});
-  frontTriangle.push({kind:"sleeve",from:add(bb,0,0,-36.5),to:add(bb,0,0,36.5),
-    innerRadius:20,outerRadius:25,color:black,roughness:.38,metalness:.65});
+  // Threaded BB shell: slightly inside the drilled bore, with its faces just
+  // proud of the flush carbon so the two surfaces never coincide.
+  frontTriangle.push({kind:"sleeve",from:add(bb,0,0,-37.5),to:add(bb,0,0,37.5),
+    innerRadius:18.5,outerRadius:25,color:black,roughness:.38,metalness:.65});
   // The axle hardware is independent of the moving carbon in isolated views.
   rearTriangle.push({kind:"sleeve",from:add(rear,0,0,-81),to:add(rear,0,0,81),
     innerRadius:4,outerRadius:6,color:alloy});

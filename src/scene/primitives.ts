@@ -46,7 +46,9 @@ export type Primitive = Finish &
           boreRadius?: number; topSeatRadius?: number; bottomSeatRadius?: number; seatDepth?: number };
         topSection?: { rear: Point; front: Point; innerRear: Point; innerFront: Point; rearWidth: number; frontWidth: number; cornerRadius?: number };
         seatSection?: { top: Point; axis: Point; radius: number; length: number };
-        cradle?: { from: Point; to: Point; radius: number; cornerRadius?: number; tunnel?: { rearExtension: number; frontInset: number; halfWidth: number; halfHeight: number } };
+        cradle?: { from: Point; to: Point; radius: number; cornerRadius?: number; tunnel?: { rearExtension: number; frontInset: number; halfWidth: number; halfHeight: number;
+          // Flat-walled channel: floor below and roof above the shock axis, small corner radius.
+          floor?: number; roof?: number; cornerRadius?: number } };
         bores?: { at: Point; radius: number }[];
         // Central clearance between two intact outer carbon cheeks.
         pockets?: { contour: [number,number][]; depth: number; round: number }[];
